@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e9ecef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15191c" media="(prefers-color-scheme: dark)">
+<title>SwitchBot Control</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='4' fill='%23c62f1d'/%3E%3Crect x='5' y='4' width='6' height='5' rx='1.5' fill='white'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: light dark;
+  --bg:#e9ecef; --panel:#fff; --text:#1b2126; --dim:#59636c; --line:#ccd2d8; --soft:#f3f5f7;
+  --key:#fff; --edge:#bcc4cb; --accent:#c62f1d; --on:#fff; --good:#17693c;
+  --when:#2457c5; --if:#a35f00; --then:#17693c }
+@media (prefers-color-scheme: dark) { :root {
+  --bg:#15191c; --panel:#1f2529; --text:#edf0f2; --dim:#a3adb5; --line:#3b444b; --soft:#283035;
+  --key:#2b3338; --edge:#0b0d0f; --accent:#ff7a66; --on:#1b0d0a; --good:#6fd39b;
+  --when:#86a9ff; --if:#f0b552; --then:#6fd39b } }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,sans-serif; -webkit-tap-highlight-color:transparent }
+button, input, select { font:inherit; color:inherit }
+button { cursor:pointer; touch-action:manipulation }
+button:disabled { cursor:default; opacity:.55 }
+:focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+[hidden] { display:none !important }
+.wrap { max-width:960px; margin:auto; padding:0 16px }
+header { padding:18px 0 6px }
+header .wrap { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 16px }
+h1 { font-size:20px; margin:0 }
+#sys { color:var(--dim); font-size:14px; font-variant-numeric:tabular-nums }
+nav { position:sticky; top:0; z-index:5; background:var(--bg); padding:8px 0 }
+nav .wrap { display:grid; grid-template-columns:repeat(4,1fr); gap:6px }
+nav a { display:grid; place-items:center; min-height:44px; border-radius:10px; color:var(--text); text-decoration:none; font-weight:600; font-size:15px }
+nav a[aria-current] { background:var(--text); color:var(--panel) }
+main { padding:12px 0 120px }
+h2 { font-size:15px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:28px 0 12px }
+h2:first-child { margin-top:8px }
+.bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin:8px 0 12px }
+.bar h2 { margin:0 }
+.box { min-height:44px; border:1px solid var(--line); border-radius:10px; background:transparent; padding:0 14px }
+.primary { min-height:44px; border:0; border-radius:10px; background:var(--text); color:var(--panel); font-weight:600; padding:0 18px }
+.danger { color:var(--accent) }
+.keys { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:16px 14px }
+.key { min-height:118px; border:0; border-radius:22px; background:var(--key); box-shadow:0 8px 0 var(--edge);
+  transition:transform .1s, box-shadow .1s; display:flex; flex-direction:column; justify-content:center; align-items:center;
+  gap:2px; padding:12px; text-align:center; margin-bottom:8px }
+.key:active:enabled, .key.busy { transform:translateY(6px); box-shadow:0 2px 0 var(--edge) }
+.key:disabled { opacity:1 } .key:disabled:not(.busy) { opacity:.55 }
+.key b { font-size:19px; line-height:1.2; overflow-wrap:anywhere } .key span { color:var(--dim); font-size:14px }
+.key.flow b::before { content:"▶ "; color:var(--when) }
+.cards { display:grid; gap:10px }
+.card { background:var(--panel); border-radius:14px; padding:14px 16px; display:grid; gap:6px }
+.card .top { display:flex; gap:10px; align-items:center }
+.card .top b { flex:1; min-width:0; overflow-wrap:anywhere; font-size:17px }
+.meta { color:var(--dim); font-size:14px; overflow-wrap:anywhere }
+.chips { display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; font-size:14px }
+.chip { border-radius:6px; padding:1px 7px; background:var(--soft); border-left:3px solid var(--then) }
+.chip.trigger { border-color:var(--when) } .chip.condition { border-color:var(--if) }
+.arrow { color:var(--dim) }
+.good { color:var(--good) } .bad { color:var(--accent) }
+.empty { background:var(--panel); border-radius:14px; padding:22px 18px; color:var(--dim); text-align:center }
+.empty button { margin-top:12px }
+#log { list-style:none; margin:0; padding:0; background:var(--panel); border-radius:14px; font-size:14px; max-height:340px; overflow:auto }
+#log li { display:flex; gap:10px; padding:8px 14px; border-bottom:1px solid var(--line) } #log li:last-child { border:0 }
+#log time { color:var(--dim); font-variant-numeric:tabular-nums; flex:none }
+#log .error { color:var(--accent) } #log .ok span::before { content:"✓ "; color:var(--good) }
+.switch { position:relative; width:52px; height:32px; flex:none }
+.switch input { position:absolute; inset:0; opacity:0; margin:0; cursor:pointer; width:100%; height:100% }
+.switch span { position:absolute; inset:0; border-radius:16px; background:var(--line); transition:background .15s; pointer-events:none }
+.switch span::after { content:""; position:absolute; top:3px; left:3px; width:26px; height:26px; border-radius:50%; background:#fff; transition:transform .15s }
+.switch input:checked + span { background:var(--good) } .switch input:checked + span::after { transform:translateX(20px) }
+.switch input:focus-visible + span { outline:3px solid var(--accent); outline-offset:2px }
+.found { display:grid; gap:8px; margin-top:10px } .found button { text-align:left }
+
+dialog { border:0; padding:0; background:var(--bg); color:var(--text); width:min(640px,100vw); max-width:100vw;
+  max-height:100dvh; border-radius:16px; box-shadow:0 20px 60px #0007 }
+dialog::backdrop { background:#0008 }
+@media (max-width:640px) { dialog { width:100vw; height:100dvh; max-height:100dvh; border-radius:0; margin:0 } }
+.dlg { display:flex; flex-direction:column; max-height:inherit; height:inherit }
+.dlg > .head { display:flex; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line) }
+.dlg > .head b { flex:1; font-size:18px }
+.dlg > .body { padding:16px; overflow:auto; flex:1; display:grid; gap:18px; align-content:start }
+.dlg > .foot { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--line); flex-wrap:wrap }
+.dlg > .foot .grow { flex:1 }
+.field { display:grid; gap:6px; min-width:0 }
+.field > label, .field > .label { font-weight:600; font-size:15px }
+.field input[type=text], .field input[type=password], .field input[type=number], .field input[type=time], .field select { width:100% }
+.hint { margin:0; color:var(--dim); font-size:14px }
+.row { display:flex; gap:8px; align-items:center }
+.row > input { flex:1; min-width:0 } .row > input.num { flex:none }
+.seg { display:flex; flex-wrap:wrap; gap:6px }
+.seg button { flex:1 0 auto; min-height:40px; border:1px solid var(--line); border-radius:9px; background:transparent; padding:0 10px }
+.seg button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--on); font-weight:600 }
+.days button { flex:1 0 0; padding:0; min-width:38px }
+.step { width:44px; padding:0; font-size:20px }
+.num { width:84px !important; text-align:center }
+
+/* The workflow chain: blocks joined like a snake, from "When" to the last "Then" */
+.chain { list-style:none; margin:0; padding:0 0 0 22px; position:relative }
+.chain::before { content:""; position:absolute; left:10px; top:24px; bottom:22px; width:3px; border-radius:2px; background:var(--line) }
+.block { position:relative; background:var(--panel); border-radius:12px; padding:10px 12px 12px; display:grid; gap:10px;
+  border-left:4px solid var(--then) }
+.block::before { content:""; position:absolute; left:-20px; top:16px; width:13px; height:13px; border-radius:50%; background:var(--then); box-shadow:0 0 0 3px var(--bg) }
+.block.trigger { border-color:var(--when) } .block.trigger::before { background:var(--when) }
+.block.condition { border-color:var(--if) } .block.condition::before { background:var(--if); border-radius:3px; transform:rotate(45deg) }
+.block .bhead { display:flex; align-items:center; gap:6px }
+.badge { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--then); flex:none }
+.trigger .badge { color:var(--when) } .condition .badge { color:var(--if) }
+.block .bhead b, .block .bhead select { flex:1; min-width:0 }
+.block .bhead select { min-height:36px; border:1px solid var(--line); border-radius:8px; background:transparent; padding:0 8px; font-weight:600 }
+.icon { width:36px; height:36px; padding:0; border:0; border-radius:8px; background:transparent; color:var(--dim); font-size:18px; flex:none }
+.icon:hover:enabled { background:var(--soft); color:var(--text) }
+.fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px }
+.fields .wide { grid-column:1/-1 }
+.link { position:relative; padding:6px 0 }
+.add { min-height:34px; border:1px dashed var(--line); border-radius:17px; background:var(--bg); color:var(--dim); padding:0 14px; font-size:14px; margin-left:-14px }
+.add:hover { color:var(--text); border-color:var(--dim) }
+.picker { background:var(--panel); border-radius:12px; padding:10px 12px; display:grid; gap:8px; margin-left:-14px; border:1px dashed var(--dim) }
+.picker .group { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.picker .group span { width:64px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em }
+.picker button { min-height:36px; border:1px solid var(--line); border-radius:8px; background:transparent; padding:0 10px; font-size:14px }
+#toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); max-width:min(560px,calc(100vw - 32px)); z-index:20;
+  background:var(--text); color:var(--panel); padding:12px 18px; border-radius:12px; box-shadow:0 8px 30px #0005; font-weight:500 }
+#toast.bad { background:var(--accent); color:var(--on) }
+#offline { background:var(--accent); color:var(--on); text-align:center; padding:8px; font-weight:600 }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important } }
+</style>
+</head>
+<body>
+<div id="offline" hidden>Can't reach SwitchBot Control. Retrying…</div>
+<header><div class="wrap"><h1>SwitchBot Control</h1><div id="sys"></div></div></header>
+<nav><div class="wrap">
+  <a href="#control">Control</a><a href="#workflows">Workflows</a><a href="#actions">Actions</a><a href="#bots">Bots</a>
+</div></nav>
+<main class="wrap">
+  <section id="control"></section>
+  <section id="workflows" hidden></section>
+  <section id="actions" hidden></section>
+  <section id="bots" hidden></section>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const S = {rev: 0, since: 0, started: null, cfg: null, blocks: {}, moves: {}, status: null, log: [], pending: new Set()};
+const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const KIND = {trigger: "When", condition: "Only if", action: "Then"};
+
+// h("div", {class: "x", onclick: f}, child, "text", [more])
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el[k] = v;
+    else if (k === "value" || k === "checked") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  el.append(...kids.flat(9).filter(k => k != null && k !== false));
+  return el;
+}
+
+let toastTimer;
+function say(text, bad = false) {
+  const t = $("toast");
+  t.textContent = text; t.className = bad ? "bad" : ""; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, bad ? 7000 : 3500);
+}
+
+async function call(path, data) {
+  let response;
+  try {
+    response = await fetch(path, data && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+  } catch { throw Error("Can't reach the Pi. Check that it's on and on the same network."); }
+  const result = await response.json().catch(() => ({error: `Error ${response.status}`}));
+  if (!response.ok) throw Error(result.error);
+  return result;
+}
+
+// ---- formatting ----------------------------------------------------------
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+function duration(s) {
+  const d = Math.floor(s / 86400), hr = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d} d ${hr} h` : hr ? `${hr} h ${m} min` : `${m} min`;
+}
+function days(list) {
+  const k = list.join("");
+  return k === "0123456" ? "every day" : k === "01234" ? "Mon–Fri" : k === "56" ? "weekends" : list.map(d => DAYS[d]).join(" ");
+}
+const clock = t => new Date(t * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+function when(t) {
+  const d = new Date(t * 1000), today = new Date().toDateString() === d.toDateString();
+  return today ? clock(t) : d.toLocaleDateString([], {day: "numeric", month: "short"}) + " " + clock(t);
+}
+function actionText(a) {
+  const bot = S.cfg.bots[a.bot];
+  return `${bot ? bot.name : "?"} · ${S.moves[a.command]}${a.command === "press" && a.seconds ? `, ${a.seconds} s` : ""}`;
+}
+function summary(block) {
+  const spec = S.blocks[block.type];
+  return spec.summary.replace(/\{(\w+)\}/g, (_, name) => {
+    const v = block[name], f = spec.fields.find(x => x.name === name);
+    if (f.type === "days") return days(v);
+    if (f.type === "action") return S.cfg.actions[v]?.name || "?";
+    if (f.type === "host" && block.port) return `${v}:${block.port}`;
+    return v;
+  });
+}
+
+// ---- data ----------------------------------------------------------------
+let polling, failed = 0;
+async function refresh() {
+  const r = await call(`/api/state?rev=${S.rev}&since=${S.since}`);
+  $("offline").hidden = true; failed = 0;
+  if (S.started !== r.status.system.started) {  // the program restarted: start over
+    const first = S.started === null;
+    S.started = r.status.system.started;
+    if (!first) { S.log = []; S.since = 0; S.rev = 0; return refresh(); }
+  }
+  S.status = r.status;
+  if (r.status.log.length) { S.log.push(...r.status.log); S.log = S.log.slice(-80); S.since = S.log.at(-1).id; }
+  if (r.config) { S.cfg = r.config; S.blocks = r.blocks; S.moves = r.moves; S.rev = r.rev; }
+  drawSys();
+  const sig = JSON.stringify([S.status.busy, S.status.runs, S.since]);
+  if (r.config) { lastSig = sig; draw(); }
+  else if (sig !== lastSig) { lastSig = sig; drawLive(); }
+}
+let lastSig = "";
+function poll() {
+  clearTimeout(polling);
+  if (document.hidden) return;
+  polling = setTimeout(async () => {
+    try { await refresh(); } catch { if (++failed > 1) $("offline").hidden = false; }
+    poll();
+  }, 2000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh().catch(() => {}).finally(poll); });
+
+async function act(path, data, okText) {
+  try {
+    const r = await call(path, data);
+    if (okText !== false) say(okText || r.message);
+    await refresh();
+    return r;
+  } catch (e) { say(e.message, true); throw e; }
+}
+
+// ---- drawing -------------------------------------------------------------
+function drawSys() {
+  const s = S.status.system, parts = [`Pi time ${s.clock}`, `on ${duration(s.uptime)}`];
+  if (s.temperature != null) parts.push(`${Math.round(s.temperature)} °C`);
+  parts.push(`v${s.version}`);
+  $("sys").textContent = parts.join(" · ");
+}
+function draw() {
+  drawControl(); drawWorkflows(); drawActions(); drawBots();
+}
+function drawLive() {  // cheap redraw for status changes only
+  drawControl(); drawWorkflows();
+}
+const go = tab => () => location.hash = tab;
+function empty(text, button, onclick) {
+  return h("div", {class: "empty"}, h("div", {}, text), button && h("div", {}, h("button", {class: "primary", type: "button", onclick}, button)));
+}
+
+function drawControl() {
+  const {actions, workflows, bots} = S.cfg, busy = S.status.busy;
+  const manual = Object.entries(workflows).filter(([, w]) => w.enabled && w.blocks[0].type === "manual");
+  const keys = [
+    ...Object.entries(actions).map(([id, a]) => {
+      const pending = S.pending.has("a" + id);
+      return h("button", {class: "key" + (pending ? " busy" : ""), type: "button", disabled: pending || (busy && !pending),
+        onclick: () => runAction(id)}, h("b", {}, a.name), h("span", {}, actionText(a)));
+    }),
+    ...manual.map(([id, w]) => {
+      const running = S.status.runs[id]?.running;
+      return h("button", {class: "key flow" + (running ? " busy" : ""), type: "button", disabled: running,
+        onclick: () => act("/api/workflows/run", {id})}, h("b", {}, w.name), h("span", {}, running ? "running…" : "workflow"));
+    }),
+  ];
+  const sec = $("control");
+  sec.replaceChildren(
+    h("div", {class: "bar"}, h("h2", {}, "Press"), busy && h("span", {class: "meta"}, `Bluetooth: ${busy}…`)),
+    keys.length ? h("div", {class: "keys"}, keys)
+      : !Object.keys(bots).length ? empty("Start by adding your SwitchBot Bot.", "Add a Bot", go("bots"))
+      : empty("Make an action, like “press for 3 seconds”. It becomes a button here.", "New action", () => editAction()),
+    h("h2", {}, "Activity"),
+    S.log.length ? h("ol", {id: "log"}, [...S.log].reverse().map(e =>
+      h("li", {class: e.level}, h("time", {}, clock(e.t)), h("span", {}, e.text))))
+      : h("div", {class: "empty"}, "Nothing yet."));
+}
+
+async function runAction(id) {
+  S.pending.add("a" + id); drawControl();
+  try { await act("/api/actions/run", {id}); } catch {}
+  S.pending.delete("a" + id); drawControl();
+}
+
+function chainChips(w) {
+  return h("div", {class: "chips"}, w.blocks.map((b, i) => [i ? h("span", {class: "arrow"}, "→") : null,
+    h("span", {class: "chip " + S.blocks[b.type].kind}, summary(b))]));
+}
+function drawWorkflows() {
+  const list = Object.entries(S.cfg.workflows);
+  if (document.activeElement?.closest?.("#workflows .switch")) return; // don't yank a toggle mid-tap
+  $("workflows").replaceChildren(
+    h("div", {class: "bar"}, h("h2", {}, "Workflows"),
+      h("button", {class: "primary", type: "button", onclick: () => editWorkflow()}, "New workflow")),
+    list.length ? h("div", {class: "cards"}, list.map(([id, w]) => {
+      const run = S.status.runs[id];
+      return h("div", {class: "card"},
+        h("div", {class: "top"}, h("b", {}, w.name),
+          h("label", {class: "switch", title: "On / off"}, h("input", {type: "checkbox", checked: w.enabled, "aria-label": `${w.name} on`,
+            onchange: e => act("/api/workflows/save", {...w, id, enabled: e.target.checked}, e.target.checked ? "Workflow on" : "Workflow off").catch(() => {})}), h("span"))),
+        chainChips(w),
+        h("div", {class: "row"},
+          h("div", {class: "meta", style: "flex:1"}, run ? (run.running ? h("span", {}, `Running since ${when(run.t)} – ${run.text}`)
+            : h("span", {class: run.ok === false ? "bad" : run.ok ? "good" : ""}, `${when(run.t)}: ${run.text}`)) : "Not run yet"),
+          run?.running ? h("button", {class: "box", type: "button", onclick: () => act("/api/workflows/stop", {id})}, "Stop")
+            : h("button", {class: "box", type: "button", onclick: () => act("/api/workflows/run", {id})}, "Run"),
+          h("button", {class: "box", type: "button", onclick: () => editWorkflow(id)}, "Edit")));
+    })) : empty("A workflow is a chain of blocks: When something happens → Only if … → Then do this.", "New workflow", () => editWorkflow()));
+}
+
+function drawActions() {
+  const list = Object.entries(S.cfg.actions);
+  $("actions").replaceChildren(
+    h("div", {class: "bar"}, h("h2", {}, "Actions"),
+      h("button", {class: "primary", type: "button", onclick: () => editAction()}, "New action")),
+    list.length ? h("div", {class: "cards"}, list.map(([id, a]) => h("div", {class: "card"},
+      h("div", {class: "top"}, h("b", {}, a.name),
+        h("button", {class: "box", type: "button", onclick: () => runAction(id)}, "Run"),
+        h("button", {class: "box", type: "button", onclick: () => editAction(id)}, "Edit")),
+      h("div", {class: "meta"}, actionText(a)))))
+      : Object.keys(S.cfg.bots).length ? empty("An action is one thing a Bot does, like press for 3 seconds.", "New action", () => editAction())
+      : empty("Add a Bot first.", "Add a Bot", go("bots")));
+}
+
+let found = [];
+function drawBots() {
+  const list = Object.entries(S.cfg.bots);
+  $("bots").replaceChildren(
+    h("div", {class: "bar"}, h("h2", {}, "Bots"),
+      h("div", {class: "row"},
+        h("button", {class: "box", type: "button", onclick: () => editBot()}, "Add by address"),
+        h("button", {class: "primary", type: "button", id: "scan", onclick: scan}, "Find Bots"))),
+    found.length ? h("div", {class: "card"}, h("b", {}, "Found nearby"),
+      h("div", {class: "found"}, found.map((f, i) => h("button", {class: "box", type: "button", disabled: f.added,
+        onclick: () => editBot(null, f.address)},
+        `${f.address}  ·  ${f.rssi} dBm${f.added ? "  ·  added" : i === 0 && found.length > 1 ? "  ·  strongest" : ""}`)))) : null,
+    list.length ? h("div", {class: "cards"}, list.map(([id, b]) => h("div", {class: "card"},
+      h("div", {class: "top"}, h("b", {}, b.name), h("button", {class: "box", type: "button", onclick: () => editBot(id)}, "Edit")),
+      h("div", {class: "meta"}, b.address + (b.has_password ? " · password set" : "")))))
+      : found.length ? null : empty("Close the SwitchBot phone app, keep the Bot near the Pi, then press Find Bots."));
+}
+async function scan() {
+  $("scan").disabled = true; $("scan").textContent = "Looking… (8 s)";
+  try {
+    found = (await call("/api/scan", {})).bots;
+    if (!found.length) say("No Bots found. Move the Pi closer and close the SwitchBot app.", true);
+  } catch (e) { say(e.message, true); }
+  drawBots();
+}
+
+// ---- dialogs -------------------------------------------------------------
+function dialog(title, body, buttons) {
+  const d = $("dlg");
+  d.replaceChildren(h("form", {class: "dlg", method: "dialog", onsubmit: e => e.preventDefault()},
+    h("div", {class: "head"}, h("b", {}, title), h("button", {class: "icon", type: "button", "aria-label": "Close", onclick: () => d.close()}, "✕")),
+    h("div", {class: "body"}, body),
+    h("div", {class: "foot"}, buttons)));
+  if (!d.open) d.showModal();
+  return d;
+}
+const field = (label, input, hint) => h("div", {class: "field"}, h("label", {}, label), input, hint && h("p", {class: "hint"}, hint));
+function seg(options, value, onpick, cls = "") {
+  const wrap = h("div", {class: "seg " + cls, role: "group"});
+  const paint = v => wrap.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === String(v)));
+  wrap.append(...options.map(([v, label]) => h("button", {type: "button", "data-v": v, onclick: () => { onpick(v); paint(v); }}, label)));
+  paint(value);
+  return wrap;
+}
+function stepper(value, min, max, onchange) {
+  const input = h("input", {class: "box num", type: "text", inputmode: "numeric", value: String(value), autocomplete: "off"});
+  const set = v => { v = Math.min(max, Math.max(min, v)); input.value = v; onchange(v); };
+  input.oninput = () => onchange(/^\d+$/.test(input.value.trim()) ? Number(input.value) : null);
+  return h("div", {class: "row"},
+    h("button", {class: "box step", type: "button", "aria-label": "Less", onclick: () => set((parseInt(input.value) || 0) - 1)}, "−"),
+    input,
+    h("button", {class: "box step", type: "button", "aria-label": "More", onclick: () => set((parseInt(input.value) || 0) + 1)}, "+"));
+}
+async function saveFrom(path, data, d) {
+  try { const r = await act(path, data); d.close(); return r; } catch {}
+}
+async function remove(path, id, what, d) {
+  if (!confirm(`Delete ${what}?`)) return;
+  try { await act(path, {id}); d.close(); } catch {}
+}
+
+function editBot(id, address) {
+  const b = id ? S.cfg.bots[id] : {name: `Bot ${Object.keys(S.cfg.bots).length + 1}`, address: address || "", has_password: false};
+  const name = h("input", {class: "box", type: "text", value: b.name, maxlength: 40});
+  const addr = h("input", {class: "box", type: "text", value: b.address, placeholder: "AA:BB:CC:DD:EE:FF", autocapitalize: "characters", spellcheck: "false", autocomplete: "off"});
+  const pw = h("input", {class: "box", type: "password", autocomplete: "new-password", placeholder: b.has_password ? "Unchanged" : "None"});
+  const clear = h("input", {type: "checkbox"});
+  const info = h("p", {class: "hint"});
+  const d = dialog(id ? "Edit Bot" : "Add Bot", [
+    field("Name", name),
+    field("Address", addr, address ? "Found by the scan." : "Run Find Bots, or read it from the SwitchBot app (Bot settings → Device info)."),
+    field("Password", pw, "Only if you set one for the Bot in the SwitchBot app."),
+    b.has_password ? h("label", {class: "row"}, clear, "Remove the saved password") : null,
+    id ? h("div", {class: "field"}, h("div", {class: "label"}, "Status"), h("div", {class: "row"},
+      h("button", {class: "box", type: "button", onclick: async e => {
+        e.target.disabled = true; info.textContent = "Reading…";
+        try { const r = (await call("/api/bots/info", {id})).info;
+          info.textContent = `Battery ${r.battery}% · firmware ${r.firmware} · ${r.mode} mode · hold ${r.hold_seconds} s`;
+        } catch (err) { info.textContent = err.message; }
+        e.target.disabled = false;
+      }}, "Read battery and mode")), info) : null,
+  ], [
+    id ? h("button", {class: "box danger", type: "button", onclick: () => remove("/api/bots/delete", id, b.name, d)}, "Delete") : null,
+    h("span", {class: "grow"}),
+    h("button", {class: "primary", type: "submit", onclick: () => saveFrom("/api/bots/save",
+      {id, name: name.value, address: addr.value, password: clear.checked ? "" : pw.value || null}, d).then(r => {
+        if (r && !id) { found = found.map(f => f.address === addr.value.trim().toUpperCase() ? {...f, added: true} : f); drawBots(); }
+      })}, "Save"),
+  ]);
+  (id ? name : addr.value ? name : addr).focus();
+}
+
+function editAction(id) {
+  const bots = Object.entries(S.cfg.bots);
+  if (!bots.length) { location.hash = "bots"; return say("Add a Bot first", true); }
+  const a = id ? {...S.cfg.actions[id]} : {name: "", bot: bots[0][0], command: "press", seconds: 3};
+  const name = h("input", {class: "box", type: "text", value: a.name, maxlength: 40, placeholder: "Light"});
+  const holdRow = field("Hold time in seconds", stepper(a.seconds, 0, 60, v => a.seconds = v),
+    "How long the arm stays down. 0 is a quick press.");
+  const modeHint = h("p", {class: "hint"}, "On and Off need the Bot in switch mode, set in the SwitchBot app.");
+  const paint = () => { holdRow.hidden = a.command !== "press"; modeHint.hidden = !["on", "off"].includes(a.command); };
+  const d = dialog(id ? "Edit action" : "New action", [
+    field("Name", name),
+    h("div", {class: "field"}, h("div", {class: "label"}, "Bot"),
+      bots.length > 1 ? seg(bots.map(([k, b]) => [k, b.name]), a.bot, v => a.bot = v) : h("div", {}, bots[0][1].name)),
+    h("div", {class: "field"}, h("div", {class: "label"}, "What it does"),
+      seg(Object.entries(S.moves), a.command, v => { a.command = v; paint(); }), modeHint),
+    holdRow,
+  ], [
+    id ? h("button", {class: "box danger", type: "button", onclick: () => remove("/api/actions/delete", id, a.name, d)}, "Delete") : null,
+    h("span", {class: "grow"}),
+    h("button", {class: "primary", type: "submit", onclick: () => saveFrom("/api/actions/save",
+      {id, name: name.value, bot: a.bot, command: a.command, seconds: a.command === "press" ? a.seconds : 0}, d)}, "Save"),
+  ]);
+  paint();
+  if (!id) name.focus();
+}
+
+// ---- workflow editor: the chain -------------------------------------------
+function defaults(type) {
+  const block = {type};
+  for (const f of S.blocks[type].fields) block[f.name] = Array.isArray(f.default) ? [...f.default] : f.default;
+  if (type === "action") block.action = Object.keys(S.cfg.actions)[0] || "";
+  return block;
+}
+function fieldInput(f, block) {
+  const set = v => block[f.name] = v, v = block[f.name];
+  if (f.type === "int") return stepper(v, f.min, f.max, set);
+  if (f.type === "time") return h("input", {class: "box", type: "time", value: v, oninput: e => set(e.target.value)});
+  if (f.type === "days") {
+    const wrap = h("div", {class: "seg days", role: "group"});
+    const paint = () => wrap.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", block.days.includes(i)));
+    wrap.append(...DAYS.map((label, i) => h("button", {type: "button", onclick: () => {
+      block.days = block.days.includes(i) ? block.days.filter(x => x !== i) : [...block.days, i].sort(); paint(); }}, label)));
+    paint();
+    return wrap;
+  }
+  if (f.type === "choice") return seg(f.options, v, set);
+  if (f.type === "action") {
+    const actions = Object.entries(S.cfg.actions);
+    if (!actions.length) return h("p", {class: "hint bad"}, "Make an action first, in the Actions tab.");
+    return h("select", {class: "box", onchange: e => set(e.target.value)},
+      actions.map(([k, a]) => h("option", {value: k, selected: k === v}, `${a.name} (${actionText(a)})`)));
+  }
+  return h("input", {class: "box", type: "text", value: v, placeholder: f.placeholder || "", spellcheck: "false",
+    autocomplete: "off", autocapitalize: "none", oninput: e => set(e.target.value)});
+}
+function editWorkflow(id) {
+  const src = id ? S.cfg.workflows[id] : null;
+  const w = src ? structuredClone(src) : {name: "", enabled: true, blocks: [defaults("uptime"),
+    Object.keys(S.cfg.actions).length ? defaults("action") : defaults("wait")]};
+  const name = h("input", {class: "box", type: "text", value: w.name, maxlength: 40, placeholder: "Morning light"});
+  const enabled = h("input", {type: "checkbox", checked: w.enabled});
+  const chain = h("ol", {class: "chain", "aria-label": "Blocks"});
+  let picking = -1;  // insert position whose picker is open
+
+  const byKind = kind => Object.entries(S.blocks).filter(([, s]) => s.kind === kind);
+  function picker(at) {
+    return h("div", {class: "picker"}, ["condition", "action"].map(kind => h("div", {class: "group"},
+      h("span", {style: `color:var(--${kind === "action" ? "then" : "if"})`}, KIND[kind]),
+      byKind(kind).map(([type, s]) => h("button", {type: "button", onclick: () => {
+        w.blocks.splice(at, 0, defaults(type)); picking = -1; paint(); }}, s.label)))),
+      h("div", {}, h("button", {type: "button", onclick: () => { picking = -1; paint(); }}, "Cancel")));
+  }
+  function link(at, last) {
+    return h("li", {class: "link"}, picking === at ? picker(at)
+      : h("button", {class: "add", type: "button", "aria-label": "Add a block here", onclick: () => { picking = at; paint(); }},
+        last ? "+ Add block" : "+"));
+  }
+  function blockView(block, i) {
+    const spec = S.blocks[block.type], n = w.blocks.length;
+    const head = spec.kind === "trigger"
+      ? h("select", {"aria-label": "When", onchange: e => { w.blocks[0] = defaults(e.target.value); paint(); }},
+          byKind("trigger").map(([type, s]) => h("option", {value: type, selected: type === block.type}, s.label)))
+      : h("b", {}, spec.label);
+    return h("li", {class: "block " + spec.kind},
+      h("div", {class: "bhead"}, h("span", {class: "badge"}, KIND[spec.kind]), head,
+        i > 0 ? [
+          h("button", {class: "icon", type: "button", "aria-label": "Move up", disabled: i < 2, onclick: () => {
+            [w.blocks[i - 1], w.blocks[i]] = [w.blocks[i], w.blocks[i - 1]]; paint(); }}, "↑"),
+          h("button", {class: "icon", type: "button", "aria-label": "Move down", disabled: i === n - 1, onclick: () => {
+            [w.blocks[i + 1], w.blocks[i]] = [w.blocks[i], w.blocks[i + 1]]; paint(); }}, "↓"),
+          h("button", {class: "icon", type: "button", "aria-label": "Remove", onclick: () => { w.blocks.splice(i, 1); paint(); }}, "✕"),
+        ] : null),
+      spec.fields.length ? h("div", {class: "fields"}, spec.fields.map(f =>
+        h("div", {class: "field" + (["days", "url", "action", "host"].includes(f.type) ? " wide" : "")},
+          h("div", {class: "label"}, f.label), fieldInput(f, block)))) : null,
+      spec.hint ? h("p", {class: "hint"}, spec.hint) : null);
+  }
+  function paint() {
+    chain.replaceChildren(...w.blocks.flatMap((b, i) => [blockView(b, i), link(i + 1, i === w.blocks.length - 1)]));
+  }
+  paint();
+  const d = dialog(id ? "Edit workflow" : "New workflow", [
+    h("div", {class: "row"}, h("div", {class: "field", style: "flex:1"}, h("label", {}, "Name"), name),
+      h("div", {class: "field"}, h("div", {class: "label"}, "On"), h("label", {class: "switch"}, enabled, h("span")))),
+    h("div", {class: "field"}, h("div", {class: "label"}, "Blocks"),
+      h("p", {class: "hint"}, "Runs top to bottom. An “Only if” that isn't true stops the chain there."), chain),
+  ], [
+    id ? h("button", {class: "box danger", type: "button", onclick: () => remove("/api/workflows/delete", id, w.name, d)}, "Delete") : null,
+    h("span", {class: "grow"}),
+    h("button", {class: "primary", type: "submit", onclick: () => saveFrom("/api/workflows/save",
+      {id, name: name.value, enabled: enabled.checked, blocks: w.blocks}, d)}, "Save"),
+  ]);
+  if (!id) name.focus();
+}
+
+// ---- tabs ------------------------------------------------------------------
+function route() {
+  const tab = ["control", "workflows", "actions", "bots"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "control";
+  for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== tab;
+  for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.hash === "#" + tab);
+}
+window.addEventListener("hashchange", route);
+route();
+refresh().catch(e => { say(e.message, true); $("offline").hidden = false; }).finally(poll);
+</script>
+</body>
+</html>

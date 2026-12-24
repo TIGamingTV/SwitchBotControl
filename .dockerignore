@@ -1,0 +1,4 @@
+*
+!requirements.txt
+!switchbotcontrol/
+switchbotcontrol/__pycache__

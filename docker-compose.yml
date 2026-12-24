@@ -1,0 +1,20 @@
+# docker compose up -d   then open http://<device address>:8080
+services:
+  switchbotcontrol:
+    image: ghcr.io/tigamingtv/switchbotcontrol:1
+    # build: .               # or build it yourself
+    container_name: switchbotcontrol
+    restart: unless-stopped
+    network_mode: host       # simplest: the page is on the device's own address
+    environment:
+      SBC_PORT: "8080"
+      # TZ: Europe/Berlin    # if /etc/localtime below doesn't exist on your host
+      # SBC_ALLOWED_HOSTS: pi.tail1234.ts.net
+      # SWITCHBOT_PASSWORD: ""
+    volumes:
+      - ./data:/data                       # Bots, actions, workflows
+      - /run/dbus:/run/dbus:ro             # Bluetooth through the host's BlueZ
+      - /etc/localtime:/etc/localtime:ro   # schedules in your time zone
+    # On Ubuntu hosts AppArmor may block D-Bus; if Bluetooth fails, add:
+    # security_opt:
+    #   - apparmor:unconfined

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "switchbotcontrol"
+dynamic = ["version"]
+description = "Web page and workflows for SwitchBot Bots over Bluetooth, for Raspberry Pi and Docker"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = ["bleak>=0.22,<4"]
+
+[project.urls]
+Homepage = "https://github.com/TIGamingTV/SwitchBotControl"
+
+[project.scripts]
+switchbotcontrol = "switchbotcontrol.__main__:main"
+switchbot-bot = "switchbotcontrol.bot:main"
+
+[tool.setuptools]
+packages = ["switchbotcontrol"]
+
+[tool.setuptools.package-data]
+switchbotcontrol = ["page.html"]
+
+[tool.setuptools.dynamic]
+version = { attr = "switchbotcontrol.__version__" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP"]
