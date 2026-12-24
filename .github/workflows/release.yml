@@ -16,20 +16,20 @@ jobs:
     needs: checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Tag matches the version in the code
         run: |
           code="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' switchbotcontrol/__init__.py)"
           [ "v$code" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME but code says $code"; exit 1; }
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
@@ -41,7 +41,7 @@ jobs:
             org.opencontainers.image.title=SwitchBot Control
             org.opencontainers.image.description=Web page and workflows for SwitchBot Bots over Bluetooth
       - name: Build and push (amd64, arm64, armv7)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64,linux/arm/v7
@@ -55,7 +55,7 @@ jobs:
     needs: docker
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Package
         run: |
           mkdir -p dist stage/SwitchBotControl
